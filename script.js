@@ -103,7 +103,7 @@ const menu = v => { raiz.classList.toggle('menu', v); abreM.setAttribute('aria-e
 abreM.onclick = () => menu(!raiz.classList.contains('menu')); $$('#menu a').forEach(a => a.addEventListener('click', () => menu(false))); addEventListener('keydown', e => e.key === 'Escape' && menu(false))
 let cena = null
 $('#tema').onclick = e => {
-  const troca = () => { const t = raiz.dataset.theme === 'light' ? 'dark' : 'light'; raiz.dataset.theme = t; try { localStorage.setItem('lp-tema', t) } catch (_) {} cena && cena.tema(t === 'light'); pinta(true) }
+  const troca = () => { const t = raiz.dataset.theme === 'light' ? 'dark' : 'light'; raiz.dataset.theme = t; try { localStorage.setItem('lp-tema', t) } catch (_) {} cena && cena.tema(t === 'light'); montaBrilho(); pinta(true) }
   const b = e.currentTarget.getBoundingClientRect(); raiz.style.setProperty('--tx', b.left + 22 + 'px'); raiz.style.setProperty('--ty', b.top + 22 + 'px')
   document.startViewTransition && !calmo ? document.startViewTransition(troca) : troca()
 }
@@ -112,12 +112,15 @@ $('#tema').onclick = e => {
 const ver = $('#ver'); let lista = PECAS, atual = 0
 function mostra(i) {
   atual = (i + lista.length) % lista.length; const p = lista[atual]
-  $('#verM').innerHTML = p.video ? `<video src="assets/pecas/${p.id}.mp4" poster="${img(p, 1)}" controls autoplay loop playsinline ${p.id === 'ipanema' ? '' : 'muted'}></video>` : `<img src="${img(p, 1)}" width="${p.w}" height="${p.h}" alt="${p.titulo}">`
+  $('#verM').innerHTML = `<img class="eco" src="${img(p)}" alt=""><div class="mv" style="--a:${p.w / p.h}"><i class="luz"></i>` + (p.video ? `<video src="assets/pecas/${p.id}.mp4" poster="${img(p, 1)}" controls autoplay loop playsinline ${p.id === 'ipanema' ? '' : 'muted'}></video>` : `<img src="${img(p, 1)}" width="${p.w}" height="${p.h}" alt="${p.titulo}">`) + '</div>'
+  const v = [...PECAS.filter(q => q !== p && q.area === p.area), ...PECAS.filter(q => q !== p && q.area !== p.area)], d = PECAS.indexOf(p) % Math.max(1, v.filter(q => q.area === p.area).length - 2)
+  $('#outras').innerHTML = v.slice(d, d + 3).map(q => `<button data-id="${q.id}" aria-label="Ver ${q.titulo}"><img src="${img(q)}" alt=""></button>`).join('')
   $('#verC').textContent = AREAS[p.area]; $('#verT').textContent = p.titulo; $('#verD').textContent = p.texto; $('#verN').textContent = `${atual + 1} de ${lista.length}`
   $('.ver-t').scrollTop = 0; $('#verW').href = ZAP + encodeURIComponent(`Olá, Lorraini! Vi a peça "${p.titulo}" no seu portfólio e quero algo nesse estilo.`)
   const o = $('#obtu'); o.classList.remove('vai'); void o.offsetWidth; o.classList.add('vai')
 }
 const abrePeca = (p, l = PECAS) => { lista = l; mostra(l.indexOf(p)); ver.open || ver.showModal() }
+$('#outras').onclick = e => { const b = e.target.closest('button'); if (b) { const q = peca(b.dataset.id); lista.includes(q) || (lista = PECAS); mostra(lista.indexOf(q)) } }
 $('#fecha').onclick = () => ver.close(); $('#ant').onclick = () => mostra(atual - 1); $('#prox').onclick = () => mostra(atual + 1)
 ver.addEventListener('click', e => e.target === ver && ver.close()); ver.addEventListener('close', () => $('#verM').innerHTML = ''); ver.addEventListener('keydown', e => { if (e.target.tagName === 'VIDEO') return; e.key === 'ArrowRight' && mostra(atual + 1); e.key === 'ArrowLeft' && mostra(atual - 1) })
 
@@ -164,7 +167,7 @@ vaiCaso(0); oc.observe(comp); faixa.addEventListener('input', () => { cancelAnim
 const ul = $('#pecas'), mais = $('#mais'); let filtro = '', tudo = false
 // todas as capas têm o mesmo formato 4:5; peça de outro formato aparece inteira, com a própria arte desfocada ao fundo
 const cheia = p => Math.abs(p.w / p.h - .8) < .03
-ul.innerHTML = PECAS.map((p, i) => `<li class="p"><button data-i="${i}"><span class="capa${cheia(p) ? '' : ' solta'}">${cheia(p) ? '' : `<img class="eco" src="${img(p)}" loading="lazy" alt="">`}<img src="${img(p)}" width="${p.w}" height="${p.h}" loading="lazy" alt="">${p.video ? '<i class="tocar"></i>' : ''}</span><h3>${p.titulo}</h3><small>${AREAS[p.area]}${p.video ? ', vídeo' : ''}</small></button></li>`).join('')
+ul.innerHTML = PECAS.map((p, i) => `<li class="p"><button data-i="${i}"><span class="capa mv${cheia(p) ? '' : ' solta'}"><i class="luz"></i><span class="dentro">${cheia(p) ? '' : `<img class="eco" src="${img(p)}" loading="lazy" alt="">`}<img src="${img(p)}" width="${p.w}" height="${p.h}" loading="lazy" alt="">${p.video ? '<i class="tocar"></i>' : ''}</span></span><h3>${p.titulo}</h3><small>${AREAS[p.area]}${p.video ? ', vídeo' : ''}</small></button></li>`).join('')
 const lis = $$('.p', ul), vis = () => PECAS.filter(p => !filtro || p.area === filtro)
 function arruma() {
   const w = ul.clientWidth, c = w < 640 ? 2 : w < 1000 ? 3 : 4, vx = w < 640 ? 14 : 24, vy = w < 640 ? 26 : 38, lw = (w - vx * (c - 1)) / c, inicio = c === 3 ? 9 : 8
@@ -180,15 +183,23 @@ $$('#filtros button').forEach(b => b.onclick = () => { filtro = b.dataset.f; $$(
 document.fonts && document.fonts.ready.then(() => { arruma(); mede() })
 
 /* em movimento */
-$('#ilha').innerHTML = ['ipanema', 'doritos', 'yara'].map(id => { const p = peca(id); return `<div class="mon"><video src="assets/pecas/${id}.mp4" poster="${img(p, 1)}" width="${p.w}" height="${p.h}" muted loop playsinline preload="none"></video><i class="barra"></i><div><h3>${p.titulo}</h3>${id === 'ipanema' ? '<button data-som>Ligar som</button>' : ''}<button data-pausa>Pausar</button></div></div>` }).join('')
+$('#ilha').innerHTML = ['ipanema', 'doritos', 'yara'].map(id => { const p = peca(id); return `<div class="mon"><div class="mv"><i class="luz"></i><video src="assets/pecas/${id}.mp4" poster="${img(p, 1)}" width="${p.w}" height="${p.h}" muted loop playsinline preload="none"></video></div><i class="barra"></i><div class="mon-c"><h3>${p.titulo}</h3>${id === 'ipanema' ? '<button data-som>Ligar som</button>' : ''}<button data-pausa>Pausar</button></div></div>` }).join('')
 $$('.mon').forEach(m => { const v = $('video', m), b = $('[data-pausa]', m), s = $('[data-som]', m); let quer = !calmo
   const rot = () => b.textContent = v.paused ? 'Tocar' : 'Pausar'; v.onplay = v.onpause = rot; rot()
   new IntersectionObserver(e => e[0].isIntersecting && quer ? v.play().catch(() => {}) : v.pause(), { threshold: .3 }).observe(v)
   b.onclick = () => { quer = v.paused; quer ? v.play().catch(() => {}) : v.pause() }; if (s) s.onclick = () => { v.muted = !v.muted; s.textContent = v.muted ? 'Ligar som' : 'Desligar som' }
   v.ontimeupdate = () => v.duration && m.style.setProperty('--t', v.currentTime / v.duration) })
 
+/* molduras animadas: a luz corre pela borda e a arte se abre dentro dela quando entra na tela */
+const olhaM = new IntersectionObserver(es => es.forEach(e => { e.target.classList.toggle('viva', e.isIntersecting); e.isIntersecting && e.target.classList.add('aberta') }), { threshold: .12 })
+$$('.capa,.mon .mv').forEach(m => olhaM.observe(m))
+
+/* botão de câmera: clica, o diafragma gira, dá um flash e os contatos se abrem */
+const falaB = $('#falaB'); function abreFala(v) { if (v === $('#fala').classList.contains('aberto')) return; $('#fala').classList.toggle('aberto', v); falaB.setAttribute('aria-expanded', v); falaB.setAttribute('aria-label', v ? 'Fechar contatos' : 'Abrir contatos') }
+falaB.onclick = () => abreFala(!$('#fala').classList.contains('aberto')); document.addEventListener('click', e => e.target.closest('#fala') || abreFala(false)); addEventListener('keydown', e => { if (e.key === 'Escape' && $('#fala').classList.contains('aberto')) { abreFala(false); falaB.focus() } })
+
 /* botão de conversa: aparece depois da abertura e sai da frente no corredor e no contato */
-{ const fala = $('#fala'), ocupa = new Set(), o = new IntersectionObserver(es => { es.forEach(e => ocupa[e.isIntersecting ? 'add' : 'delete'](e.target)); fala.classList.toggle('ok', !ocupa.size) }, { rootMargin: '-20% 0px' }); [$('.plano'), $('#expoP'), $('#contato'), $('.pe')].forEach(e => o.observe(e)) }
+{ const fala = $('#fala'), ocupa = new Set(), o = new IntersectionObserver(es => { es.forEach(e => ocupa[e.isIntersecting ? 'add' : 'delete'](e.target)); fala.classList.toggle('ok', !ocupa.size); ocupa.size && abreFala(false) }, { rootMargin: '-20% 0px' }); [$('.plano'), $('#expoP'), $('#contato'), $('.pe')].forEach(e => o.observe(e)) }
 
 /* contato */
 $('#forma').onsubmit = e => { e.preventDefault(); const d = new FormData(e.target); window.open(ZAP + encodeURIComponent(`Olá, Lorraini! Meu nome é ${d.get('nome').trim()}.\nPreciso de: ${d.get('tipo')}.\n\n${d.get('msg').trim()}`), '_blank', 'noopener') }
@@ -203,6 +214,7 @@ function mede() {
   W = innerWidth; H = palco.offsetHeight; livre = abertura.offsetTop / H; cena && cena.tamanho(palco.clientWidth, H); raioD(); arruma()
   sobra = W > 860 ? Math.max(0, tira.scrollWidth - W) : 0; filme.style.height = sobra && !calmo ? H + sobra * 1.05 + 'px' : ''
   if (calmo) $('#rolo').style.overflowX = 'auto'
+  medeFundo()
 }
 const prog = (e, h) => { const b = e.getBoundingClientRect(); return cl(-b.top / Math.max(1, b.height - (h || H))) }
 function legenda(i) { if (i === obra) return; obra = i; $('#legC').textContent = AREAS[obras[i].area]; $('#legT').textContent = obras[i].titulo; $$('#contas li').forEach((l, k) => l.classList.toggle('on', k === i)) }
@@ -233,11 +245,88 @@ function pinta(ja) {
   if (sobra && !calmo) { const a = prog(filme); pf += (a - pf) * k; tira.style.transform = `translateX(${-pf * sobra}px) rotate(-1.2deg)`; const c = W * mix(.28, .72, pf); $$('.q', tira).forEach(q => { const b = q.getBoundingClientRect(); q.classList.toggle('foco', b.left <= c && b.right > c) }) }
   else $$('.q', tira).forEach(q => { const b = q.getBoundingClientRect(); q.classList.toggle('foco', b.left < W / 2 && b.right > W / 2) })
   if (cena && be.top < H && be.bottom > 0) { const a = prog(expo); pe += (a - pe) * (ja ? 1 : calmo ? 1 : .1); cv.parentNode !== l2 && l2.append(cv); legenda(cena.corredor(pe, t)); const fr = pe * (obras.length - 1), o = 1 - fx(Math.abs(fr - Math.round(fr)), .2, .4); $('#legenda').style.opacity = cel ? 1 : o; $('.expo-t').style.opacity = cel ? 1 : o }
+  pintaFundo(t, ja)
   topo.classList.toggle('cheio', bp.bottom < H * .9 || (cel && $('#sobre').getBoundingClientRect().top < 70)); if (Math.abs(y - ultY) > 6) { topo.classList.toggle('some', y > ultY && bp.bottom < 0 && !raiz.classList.contains('menu')); ultY = y }
 }
 const secs = $$('#menu a').map(a => [a, $(a.hash)])
 addEventListener('scroll', () => { let on = null; secs.forEach(([a, s]) => { if (s.getBoundingClientRect().top < innerHeight * .45) on = a }); secs.forEach(([a]) => a.classList.toggle('on', a === on)) }, { passive: true })
 let ultW = innerWidth; addEventListener('resize', () => { if (innerWidth === ultW && matchMedia('(pointer:coarse)').matches) return; ultW = innerWidth; mede(); pinta(true) })
+
+/* ================================ fundo vivo ================================
+   Um canvas fixo atrás da página. Cada seção tem seus objetos de publicidade,
+   que se desenham em linha e flutuam em profundidades diferentes. */
+const G = { // desenhos em uma caixa de 100 x 100
+  post: 'M14 4H86V96H14ZM14 18H86M14 74H86M22 11h.1M29 11H52M24 82c-4-5-10 1 0 8c10-7 4-13 0-8M42 81a5 5 0 1 1-1 8l-3 1l1-3M62 80l14 3l-9 7l-1-4z',
+  foco: 'M4 24V4H24M76 4H96V24M96 76V96H76M24 96H4V76M50 38V62M38 50H62M50 26a24 24 0 1 1-.1 0',
+  megafone: 'M12 40H32L74 16V84L32 60H12ZM32 40V60M22 60L30 90H42L36 62M84 36q8 14 0 28M91 26q14 24 0 48',
+  cores: 'M8 14H34V90H8ZM8 34H34M8 54H34M8 72H34M34 30L58 10L76 32L34 82M58 90H92V60L62 60M21 81h.1',
+  tipo: 'M6 84L34 14L62 84M16 60H52M94 50V84M94 67a14 17 0 1 1-.1-1M2 94H98M2 6H98',
+  curva: 'M8 84C8 20 92 84 92 20M8 84V30M92 20V74M4 80h8v8h-8zM88 16h8v8h-8zM8 26a4 4 0 1 1-.1 0M92 74a4 4 0 1 1-.1 0',
+  camera: 'M6 28H28L36 14H64L72 28H94V84H6ZM50 36a19 19 0 1 1-.1 0M50 45a10 10 0 1 1-.1 0M80 40h.1',
+  balao: 'M8 12H92V68H44L24 88V68H8ZM24 32H76M24 48H58',
+  curtida: 'M50 86C-6 48 22 6 50 32C78 6 106 48 50 86Z',
+  grafico: 'M8 8V92H94M18 74L38 52L54 62L88 22M74 20L89 21L87 36',
+  tocar: 'M50 4a46 46 0 1 1-.1 0M40 30L72 50L40 70Z',
+  tempo: 'M2 30H98M2 70H98M10 30V70M46 30V70M74 30V70M30 14V88M24 8H36L30 16ZM16 50H40M52 50H68M80 50H94',
+  onda: 'M4 42V58M14 30V70M24 38V62M34 14V86M44 28V72M54 6V94M64 34V66M74 20V80M84 40V60M94 32V68',
+  cursor: 'M18 8L82 52L52 58L68 90L54 96L40 64L18 84Z',
+  aviao: 'M4 46L96 8L68 92L44 60ZM44 60L96 8M44 60V88L56 74',
+  corte: 'M22 2V78H98M2 22H78V98M22 78L78 22',
+  alvo: 'M50 6a44 44 0 1 1-.1 0M50 24a26 26 0 1 1-.1 0M50 42a8 8 0 1 1-.1 0M50 50L92 8M92 8V22M92 8H78',
+}
+// [desenho, x, tamanho, profundidade]; "peca:id" é uma arte dela fora de foco, como fundo de foto
+const CENAS = [
+  ['#sobre', ['foco', .5, 150, .5], ['cores', 1, 170, .9], ['tipo', .47, 130, .3]],
+  ['#trajetoria', ['camera', .84, 230, .8], ['peca:brasil', .97, 300, 1.2], ['foco', .6, 130, .4], ['curva', .3, 210, .7], ['peca:decada', .04, 260, 1.2], ['camera', .74, 150, .4], ['alvo', .9, 170, .9], ['tipo', .5, 150, .5]],
+  ['#especialidades', ['post', .93, 210, .9], ['megafone', .6, 170, .5], ['peca:pizza', .02, 260, 1.2], ['alvo', .47, 150, .4], ['cores', .96, 180, 1], ['curtida', .5, 100, .6]],
+  ['#comparar', ['corte', .92, 220, .7], ['tipo', .7, 170, .5], ['cores', .03, 200, 1], ['peca:pet', .99, 300, 1.2], ['curva', .5, 200, .4], ['cursor', .9, 110, 1], ['corte', .08, 160, .6]],
+  ['#mural', ['post', .95, 220, .9], ['curtida', .6, 120, .5], ['peca:invista', .01, 280, 1.2], ['grafico', .8, 190, .5], ['balao', .04, 170, .9], ['post', .5, 180, .4], ['curtida', .97, 130, 1], ['megafone', .1, 180, .7]],
+  ['#movimento', ['tocar', .92, 210, .8], ['onda', .62, 200, .5], ['tempo', .04, 240, .9], ['peca:yara', .99, 280, 1.2], ['tempo', .5, 180, .4], ['onda', .1, 170, .7]],
+  ['#contato', ['aviao', .9, 220, .8], ['balao', .62, 170, .5], ['peca:cafe', .01, 260, 1.2], ['balao', .97, 200, 1], ['curtida', .45, 90, .5], ['aviao', .06, 150, .7]],
+]
+const cf = $('#fundo'), cx = cf.getContext('2d'); let fw = 0, fh = 0, objs = [], brilho = [], rx = 0, ry = 0, mxF = 0, myF = 0, limpo = false
+const TR = {}; Object.entries(G).forEach(([k, d]) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); TR[k] = [new Path2D(d), p.getTotalLength()] })
+const borrada = {}
+function desfoca(id) { // arte dela reduzida e desfocada uma vez só
+  if (borrada[id]) return borrada[id]; const c = borrada[id] = document.createElement('canvas'), i = new Image(), p = peca(id); c.width = c.height = 1
+  i.onload = () => { const w = 220, h = Math.round(w * p.h / p.w), m = 26; c.width = w + m * 2; c.height = h + m * 2; const x = c.getContext('2d'); if ('filter' in x) x.filter = 'blur(7px)'; x.drawImage(i, m, m, w, h) }; i.src = img(p); return c
+}
+function montaBrilho() {
+  const claro = raiz.dataset.theme === 'light'
+  brilho = [['233,30,140', claro ? .3 : .42], ['138,54,132', claro ? .32 : .62], ['181,101,173', claro ? .34 : .4]].map(([c, a]) => { const s = document.createElement('canvas'); s.width = s.height = 256; const x = s.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128); for (let i = 0; i <= 8; i++) { const t = i / 8; g.addColorStop(t, `rgba(${c},${a * (1 - t) ** 2 * (1 + 2 * t)})`) } x.fillStyle = g; x.fillRect(0, 0, 256, 256); return s })
+}
+function medeFundo() {
+  fw = raiz.clientWidth; fh = innerHeight; const d = Math.min(devicePixelRatio || 1, fw < 860 ? 1.25 : 1.5); cf.width = fw * d; cf.height = fh * d; cx.setTransform(d, 0, 0, d, 0, 0)
+  const cel = fw < 860; objs = CENAS.flatMap(([s, ...l]) => { const e = $(s); return l.map((o, i) => ({ e, i, n: l.length, k: o[0], x: o[1], s: o[2] * (cel ? .62 : Math.min(1.3, fw / 1440)), z: o[3], f: i * 1.7 + s.length, v: 0 })) })
+  montaBrilho()
+}
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mxF = e.clientX / innerWidth - .5; myF = e.clientY / innerHeight - .5 } }, { passive: true })
+function pintaFundo(t, ja) {
+  const cobre = [plano, expo].some(e => { const b = e.getBoundingClientRect(); return b.top <= 0 && b.bottom >= fh && (e === expo || pp < .5) })
+  if (cobre) { if (!limpo) { cx.clearRect(0, 0, fw, fh); limpo = true } return } limpo = false
+  const claro = raiz.dataset.theme === 'light', y0 = scrollY, L = Math.max(fw, fh); rx += (mxF - rx) * .05; ry += (myF - ry) * .05
+  cx.clearRect(0, 0, fw, fh)
+  // luzes de estúdio, sempre em movimento
+  ;[[0, .12, .2, 1.05, .11, .17], [1, .9, .35, 1.25, .09, .13], [2, .55, .95, 1, .13, .08], [0, .95, .9, .7, .1, .15]].forEach(([b, x, y, s, a, c], i) => {
+    const w = L * s, px = (x + Math.sin(t * a + i * 2 + y0 / 2400) * .16) * fw + rx * 40, py = (y + Math.cos(t * c + i + y0 / 1900) * .2) * fh + ry * 40; cx.drawImage(brilho[b], px - w / 2, py - w / 2, w, w) })
+  cx.lineCap = cx.lineJoin = 'round'
+  for (const o of objs) {
+    const b = o.e.getBoundingClientRect(); if (b.bottom < -300 || b.top > fh + 300) continue
+    const base = b.top + b.height * ((o.i + .55) / o.n), y = fh / 2 + (base - fh / 2) * (1 + (o.z - .6) * .28) + Math.sin(t * .5 + o.f) * 14 * o.z + ry * -60 * o.z, x = o.x * fw + Math.cos(t * .37 + o.f) * 12 * o.z - rx * 80 * o.z
+    if (y < -o.s || y > fh + o.s) { o.v = 0; continue }
+    o.v = calmo || ja ? 1 : Math.min(1, o.v + .009); const gira = Math.sin(t * .28 + o.f) * .12 + (o.i % 2 ? .1 : -.1)
+    cx.save(); cx.translate(x, y); cx.rotate(gira)
+    if (o.k.startsWith('peca:')) { const c = desfoca(o.k.slice(5)), w = o.s, h = w * c.height / c.width; cx.globalAlpha = (claro ? .5 : .42) * o.v; if (c.width > 1) cx.drawImage(c, -w / 2, -h / 2, w, h) }
+    else {
+      const [p, n] = TR[o.k], e = o.s / 100, pulso = o.k === 'curtida' ? 1 + Math.max(0, Math.sin(t * 2.4 + o.f)) ** 6 * .14 : 1; cx.scale(e * pulso, e * pulso); cx.translate(-50, -50)
+      const g = cx.createLinearGradient(0, 0, 100, 100); g.addColorStop(0, claro ? '#e91e8c' : '#ff6fb8'); g.addColorStop(1, claro ? '#8a3684' : '#c77bd0')
+      cx.strokeStyle = cx.fillStyle = g; cx.lineWidth = (o.z > .8 ? 2.4 : 1.8) / e; const s = o.v * o.v * (3 - 2 * o.v), alfa = (claro ? .55 : .62) * (o.z < .6 ? .6 : 1)
+      if (s < 1) cx.setLineDash([n * s, n]); cx.globalAlpha = alfa; cx.stroke(p); if (o.k === 'curtida' || o.k === 'tocar' || o.k === 'aviao') { cx.globalAlpha = alfa * .28 * s; cx.fill(p) }
+    }
+    cx.restore()
+  }
+}
+
 mede(); pinta(true)
 if (window.__parado) window.__pinta = () => { mede(); pinta(true) }
 else (function laco() { document.hidden || pinta(false); requestAnimationFrame(laco) })()
